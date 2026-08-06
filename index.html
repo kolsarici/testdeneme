@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kart Oyunu</title>
+<style>
+  :root{
+    --felt-dark:#0b3d2e;
+    --felt:#0f4a38;
+    --felt-light:#146349;
+    --gold:#d4af37;
+    --gold-dim:#a98a2c;
+    --cream:#f5efe0;
+    --ink:#161311;
+    --red:#b3402f;
+    --shadow: 0 20px 50px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family: 'Iowan Old Style','Georgia','Times New Roman',serif;
+    background:
+      radial-gradient(120% 80% at 50% -10%, var(--felt-light), var(--felt) 55%, var(--felt-dark) 100%);
+    color:var(--cream);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,.015) 0 2px, transparent 2px 40px),
+      repeating-linear-gradient(-45deg, rgba(0,0,0,.04) 0 2px, transparent 2px 40px);
+    pointer-events:none;
+  }
+  .utility{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+  }
+
+  header{
+    width:100%;
+    max-width:520px;
+    padding:22px 20px 8px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .brand{
+    display:flex; align-items:baseline; gap:8px;
+  }
+  .brand .suit{color:var(--gold); font-size:20px;}
+  .brand h1{
+    font-size:19px; margin:0; font-weight:600; letter-spacing:.02em;
+    color:var(--cream);
+  }
+  .icon-btn{
+    background:none; border:1.5px solid rgba(245,239,224,.35);
+    color:var(--cream); border-radius:999px;
+    width:38px;height:38px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer; font-size:16px;
+    transition:.15s border-color ease, .15s background ease;
+  }
+  .icon-btn:hover{ border-color:var(--gold); background:rgba(212,175,55,.08); }
+
+  main{
+    width:100%;
+    max-width:520px;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:10px 20px 40px;
+  }
+
+  /* ---------- ROOM SCREEN ---------- */
+  .screen{ width:100%; display:none; flex-direction:column; align-items:center; }
+  .screen.active{ display:flex; }
+
+  .table-oval{
+    width:100%;
+    aspect-ratio: 1 / 0.62;
+    max-height:280px;
+    margin:18px 0 8px;
+    border-radius:50%;
+    background: radial-gradient(60% 90% at 50% 40%, rgba(212,175,55,.10), transparent 70%);
+    border:1px solid rgba(212,175,55,.18);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+  }
+
+  .deck-wrap{
+    position:relative;
+    width:130px; height:180px;
+    cursor:pointer;
+    perspective:1000px;
+  }
+  .deck-stack span{
+    position:absolute; inset:0;
+    border-radius:12px;
+    background:
+      linear-gradient(135deg, #163f31, #0d2a20);
+    border:1px solid rgba(212,175,55,.35);
+    box-shadow: var(--shadow);
+  }
+  .deck-stack span:nth-child(1){ transform: translate(4px,4px) rotate(1.4deg); }
+  .deck-stack span:nth-child(2){ transform: translate(2px,2px) rotate(-1deg); }
+  .deck-stack span:nth-child(3){
+    display:flex; align-items:center; justify-content:center;
+    background: linear-gradient(160deg,#0f4a38,#0b3d2e);
+  }
+  .deck-emblem{
+    width:60%; height:70%;
+    border:1.5px solid rgba(212,175,55,.55);
+    border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:34px; color:var(--gold);
+  }
+  .deck-wrap:active .deck-stack{ transform: scale(.97); }
+  .deck-count{
+    position:absolute; bottom:-26px; left:0; right:0;
+    text-align:center; font-size:11px; color:rgba(245,239,224,.55);
+  }
+
+  .tap-hint{
+    margin-top:38px;
+    font-size:13px; color:rgba(245,239,224,.5);
+  }
+
+  .players-row{
+    width:100%; margin-top:6px;
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  }
+  .chip{
+    padding:6px 14px; border-radius:999px;
+    background:rgba(245,239,224,.06);
+    border:1px solid rgba(245,239,224,.16);
+    font-size:13px;
+  }
+  .chip.current{
+    background:var(--gold); color:var(--ink); border-color:var(--gold);
+    font-weight:700;
+  }
+
+  .setup-card{
+    width:100%;
+    background:rgba(0,0,0,.18);
+    border:1px solid rgba(212,175,55,.2);
+    border-radius:16px;
+    padding:20px;
+    margin-top:14px;
+  }
+  .setup-card h2{ margin:0 0 4px; font-size:16px; color:var(--gold); font-weight:600;}
+  .setup-card p{ margin:0 0 14px; font-size:13px; color:rgba(245,239,224,.55); line-height:1.5;}
+  .player-input-row{ display:flex; gap:8px; margin-bottom:10px; }
+  input[type=text]{
+    flex:1;
+    background:rgba(245,239,224,.06);
+    border:1px solid rgba(245,239,224,.2);
+    color:var(--cream);
+    border-radius:10px;
+    padding:11px 14px;
+    font-size:15px;
+    font-family:inherit;
+  }
+  input[type=text]:focus{ outline:none; border-color:var(--gold); }
+  .remove-x{
+    background:none;border:none;color:rgba(245,239,224,.4);
+    font-size:18px; cursor:pointer; width:38px;
+  }
+  .add-player-btn{
+    width:100%;
+    background:none;
+    border:1px dashed rgba(212,175,55,.4);
+    color:var(--gold);
+    border-radius:10px;
+    padding:10px;
+    font-size:13px;
+    cursor:pointer;
+    margin-top:2px;
+  }
+
+  .primary-btn{
+    width:100%;
+    background:linear-gradient(180deg,#e3c25a,var(--gold-dim));
+    color:#241c05;
+    border:none;
+    border-radius:12px;
+    padding:15px;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:.01em;
+    cursor:pointer;
+    margin-top:18px;
+    box-shadow:0 8px 20px rgba(212,175,55,.25);
+  }
+  .primary-btn:active{ transform:translateY(1px); }
+  .ghost-btn{
+    width:100%;
+    background:none;
+    border:1px solid rgba(245,239,224,.25);
+    color:var(--cream);
+    border-radius:12px;
+    padding:13px;
+    font-size:14px;
+    cursor:pointer;
+    margin-top:10px;
+  }
+
+  /* ---------- CARD REVEAL ---------- */
+  .reveal-wrap{
+    width:100%; display:flex; flex-direction:column; align-items:center;
+  }
+  .turn-label{
+    font-size:13px; color:var(--gold);
+    margin-top:14px; min-height:18px;
+  }
+  .card-face{
+    margin-top:16px;
+    width:220px; height:310px;
+    border-radius:16px;
+    background:linear-gradient(160deg,#fbf7ec,var(--cream));
+    color:var(--ink);
+    box-shadow: var(--shadow);
+    display:flex; flex-direction:column;
+    padding:16px 18px;
+    position:relative;
+    animation: dealIn .38s cubic-bezier(.2,.8,.3,1);
+  }
+  @keyframes dealIn{
+    from{ transform: translateY(30px) scale(.85) rotate(-6deg); opacity:0; }
+    to{ transform: translateY(0) scale(1) rotate(0deg); opacity:1; }
+  }
+  .card-corner{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-weight:700; font-size:22px; line-height:1;
+  }
+  .card-corner.top{ align-self:flex-start; }
+  .card-corner.bottom{ align-self:flex-end; transform:rotate(180deg); }
+  .card-center-suit{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-58%);
+    font-size:64px; opacity:.9;
+  }
+  .red{ color:var(--red); }
+  .black{ color:#1a1a1a; }
+
+  .task-box{
+    margin-top:22px;
+    width:100%;
+    background:rgba(212,175,55,.09);
+    border:1px solid rgba(212,175,55,.3);
+    border-radius:14px;
+    padding:18px 20px;
+    text-align:center;
+  }
+  .task-box .k{
+    font-size:11px; color:var(--gold); margin-bottom:6px;
+  }
+  .task-box .t{
+    font-size:19px; line-height:1.4; font-weight:600;
+  }
+
+  .rules-live{
+    width:100%;
+    margin-top:16px;
+  }
+  .rules-live h3{
+    font-size:11px; color:rgba(245,239,224,.45);
+    margin:0 0 8px;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    letter-spacing:.12em; text-transform:uppercase;
+  }
+  .rule-pill{
+    font-size:13px;
+    background:rgba(245,239,224,.05);
+    border:1px solid rgba(245,239,224,.14);
+    border-radius:10px;
+    padding:9px 12px;
+    margin-bottom:6px;
+  }
+
+  .next-btn{
+    width:100%;
+    margin-top:24px;
+    background:var(--gold);
+    color:var(--ink);
+    border:none;
+    border-radius:12px;
+    padding:15px;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+  }
+
+  .deck-empty{
+    text-align:center; margin-top:60px;
+  }
+  .deck-empty .big{ font-size:40px; margin-bottom:10px; }
+  .deck-empty p{ color:rgba(245,239,224,.6); font-size:14px; margin-bottom:20px;}
+
+  /* ---------- RULES EDITOR ---------- */
+  .editor-list{ width:100%; margin-top:6px; }
+  .editor-row{
+    display:flex; align-items:center; gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid rgba(245,239,224,.08);
+  }
+  .editor-value{
+    width:34px; flex-shrink:0;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-weight:700; color:var(--gold); font-size:14px; text-align:center;
+  }
+  .editor-row textarea{
+    flex:1;
+    background:rgba(245,239,224,.05);
+    border:1px solid rgba(245,239,224,.16);
+    color:var(--cream);
+    border-radius:8px;
+    padding:9px 11px;
+    font-size:13.5px;
+    font-family:inherit;
+    resize:none;
+    min-height:38px;
+    line-height:1.35;
+  }
+  .editor-row textarea:focus{ outline:none; border-color:var(--gold); }
+
+  .editor-actions{
+    display:flex; gap:10px; margin-top:18px; width:100%;
+  }
+  .editor-actions .ghost-btn{ margin-top:0; }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:var(--gold); color:var(--ink);
+    padding:10px 18px; border-radius:999px;
+    font-size:13px; font-weight:700;
+    box-shadow:var(--shadow);
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(-6px); }
+
+  ::-webkit-scrollbar{ width:0; }
+
+  .modal-backdrop{
+    position:fixed; inset:0;
+    background:rgba(0,0,0,.55);
+    display:none;
+    align-items:center; justify-content:center;
+    z-index:50;
+    padding:20px;
+  }
+  .modal-backdrop.show{ display:flex; }
+  .modal-box{
+    background:var(--felt);
+    border:1px solid rgba(212,175,55,.35);
+    border-radius:16px;
+    padding:22px;
+    max-width:340px;
+    width:100%;
+    box-shadow:var(--shadow);
+  }
+  .modal-box p{
+    margin:0 0 18px;
+    font-size:14.5px;
+    line-height:1.5;
+    color:var(--cream);
+  }
+  .modal-actions{ display:flex; gap:10px; }
+  .modal-actions button{
+    flex:1;
+    border-radius:10px;
+    padding:11px;
+    font-size:13.5px;
+    font-weight:700;
+    cursor:pointer;
+    border:none;
+    font-family:inherit;
+  }
+  .modal-cancel{
+    background:rgba(245,239,224,.08);
+    color:var(--cream);
+    border:1px solid rgba(245,239,224,.2) !important;
+  }
+  .modal-confirm{
+    background:var(--gold);
+    color:var(--ink);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="suit">♠</span><h1>Kart Oyunu</h1></div>
+  <div style="display:flex; gap:8px;">
+    <button class="icon-btn" id="newGameBtn" title="Yeni oyun" aria-label="Yeni oyun">↻</button>
+    <button class="icon-btn" id="rulesBtn" title="Görevleri düzenle" aria-label="Görevleri düzenle">✎</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- SETUP SCREEN -->
+  <section class="screen active" id="setupScreen">
+    <div class="table-oval">
+      <div class="deck-wrap" aria-hidden="true">
+        <div class="deck-stack">
+          <span></span><span></span>
+          <span><span class="deck-emblem">♠</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="setup-card">
+      <h2>Oyuncular</h2>
+      <p>İsimleri gir, sıra otomatik döner. İstersen isim girmeden de "Oyunu Başlat"a basıp direkt oynayabilirsin.</p>
+      <div id="playerInputs"></div>
+      <button class="add-player-btn" id="addPlayerBtn">+ Oyuncu Ekle</button>
+    </div>
+
+    <button class="primary-btn" id="startBtn">Oyunu Başlat</button>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section class="screen" id="gameScreen">
+    <div class="reveal-wrap" id="revealWrap">
+      <!-- filled by JS -->
+    </div>
+  </section>
+
+  <!-- RULES EDITOR SCREEN -->
+  <section class="screen" id="editorScreen">
+    <div class="setup-card" style="margin-top:14px;">
+      <h2>Görevleri Düzenle</h2>
+      <p>Her kart değeri için görevi istediğin gibi yaz. Değişiklikler bu cihazda otomatik kaydedilir.</p>
+      <div class="editor-list" id="editorList"></div>
+      <div class="editor-actions">
+        <button class="ghost-btn" id="resetRulesBtn">Varsayılana Dön</button>
+        <button class="primary-btn" id="saveRulesBtn" style="margin-top:0;">Kaydet</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-box">
+    <p>Oyunu bitirip yeni oyun başlatmak istediğine emin misin? Mevcut deste kaybolacak.</p>
+    <div class="modal-actions">
+      <button class="modal-cancel" id="modalCancel">Vazgeç</button>
+      <button class="modal-confirm" id="modalConfirm">Evet, Bitir</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const VALUES = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const SUITS = [
+    {sym:'♠', color:'black'},
+    {sym:'♥', color:'red'},
+    {sym:'♦', color:'red'},
+    {sym:'♣', color:'black'}
+  ];
+
+  const DEFAULT_RULES = {
+    'A': 'Herkes içer (Waterfall)',
+    '2': 'Sağındakine iç dedirtebilirsin',
+    '3': 'Sen iç',
+    '4': 'Kadınlar içer',
+    '5': 'Erkekler içer',
+    '6': 'Yeni bir kural koy — oyun boyunca geçerli olur',
+    '7': 'Gökyüzü! En son elini kaldıran içer',
+    '8': 'Bir arkadaş seç, o senle birlikte içer',
+    '9': 'Kafiye söyle, bilemeyen içer',
+    '10': 'Bir kategori söyle, sırayla devam edilir — diyemeyen içer',
+    'J': '"İçmek" kelimesi yasak — yakalanan içer',
+    'Q': 'Soru sor, cevap veremeyen içer',
+    'K': 'Ortadaki bardağa dök — son çeken hepsini içer'
+  };
+
+  const STORAGE_RULES = 'shotgame_rules_v1';
+  const STORAGE_PLAYERS = 'shotgame_players_v1';
+
+  let rules = loadRules();
+  let players = [];
+  let currentPlayerIdx = -1;
+  let deck = [];
+  let activeRules = []; // rules "6" konulan kurallar listesi
+
+  function loadRules(){
+    try{
+      const raw = localStorage.getItem(STORAGE_RULES);
+      if(raw){ return Object.assign({}, DEFAULT_RULES, JSON.parse(raw)); }
+    }catch(e){}
+    return Object.assign({}, DEFAULT_RULES);
+  }
+  function saveRules(newRules){
+    localStorage.setItem(STORAGE_RULES, JSON.stringify(newRules));
+  }
+  function loadPlayers(){
+    try{
+      const raw = localStorage.getItem(STORAGE_PLAYERS);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return ['',''];
+  }
+  function savePlayers(list){
+    localStorage.setItem(STORAGE_PLAYERS, JSON.stringify(list));
+  }
+
+  // ---------- screens ----------
+  const screens = {
+    setup: document.getElementById('setupScreen'),
+    game: document.getElementById('gameScreen'),
+    editor: document.getElementById('editorScreen'),
+  };
+  function showScreen(name){
+    Object.values(screens).forEach(s=>s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg){
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.classList.remove('show'), 1700);
+  }
+
+  // ---------- setup screen: players ----------
+  const playerInputsEl = document.getElementById('playerInputs');
+
+  function renderPlayerInputs(){
+    playerInputsEl.innerHTML = '';
+    const stored = loadPlayers();
+    stored.forEach((name, i) => addPlayerRow(name));
+    if(stored.length === 0){ addPlayerRow(''); addPlayerRow(''); }
+  }
+
+  function addPlayerRow(value){
+    const row = document.createElement('div');
+    row.className = 'player-input-row';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Oyuncu adı';
+    input.value = value || '';
+    input.addEventListener('input', persistPlayerInputs);
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'remove-x';
+    removeBtn.innerHTML = '&times;';
+    removeBtn.addEventListener('click', ()=>{ row.remove(); persistPlayerInputs(); });
+    row.appendChild(input);
+    row.appendChild(removeBtn);
+    playerInputsEl.appendChild(row);
+  }
+
+  function persistPlayerInputs(){
+    const names = Array.from(playerInputsEl.querySelectorAll('input')).map(i=>i.value);
+    savePlayers(names);
+  }
+
+  document.getElementById('addPlayerBtn').addEventListener('click', ()=>{
+    addPlayerRow('');
+  });
+
+  document.getElementById('startBtn').addEventListener('click', ()=>{
+    const names = Array.from(playerInputsEl.querySelectorAll('input'))
+      .map(i=>i.value.trim())
+      .filter(v=>v.length>0);
+    players = names;
+    currentPlayerIdx = players.length ? 0 : -1;
+    buildDeck();
+    activeRules = [];
+    showScreen('game');
+    renderGameScreen();
+  });
+
+  // ---------- deck ----------
+  function buildDeck(){
+    deck = [];
+    VALUES.forEach(v=>{
+      SUITS.forEach(s=>{
+        deck.push({value:v, suit:s.sym, color:s.color});
+      });
+    });
+    // shuffle (Fisher-Yates)
+    for(let i=deck.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [deck[i],deck[j]] = [deck[j],deck[i]];
+    }
+  }
+
+  function advanceTurn(){
+    if(players.length === 0) return;
+    currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+  }
+
+  // ---------- game screen ----------
+  const revealWrap = document.getElementById('revealWrap');
+
+  function renderGameScreen(showCard){
+    revealWrap.innerHTML = '';
+
+    if(deck.length === 0 && !showCard){
+      renderDeckEmpty();
+      return;
+    }
+
+    // turn label
+    if(players.length){
+      const turn = document.createElement('div');
+      turn.className = 'turn-label utility';
+      turn.textContent = 'Sıra: ' + players[currentPlayerIdx];
+      revealWrap.appendChild(turn);
+    } else {
+      const spacer = document.createElement('div');
+      spacer.style.height = '4px';
+      revealWrap.appendChild(spacer);
+    }
+
+    if(!showCard){
+      renderDeckTap();
+    } else {
+      renderCardFace(showCard);
+    }
+  }
+
+  function renderDeckTap(){
+    const oval = document.createElement('div');
+    oval.className = 'table-oval';
+    oval.style.marginTop = '4px';
+
+    const deckWrap = document.createElement('div');
+    deckWrap.className = 'deck-wrap';
+    deckWrap.innerHTML = `
+      <div class="deck-stack">
+        <span></span><span></span>
+        <span><span class="deck-emblem">♠</span></span>
+      </div>`;
+    deckWrap.addEventListener('click', drawCard);
+    oval.appendChild(deckWrap);
+    revealWrap.appendChild(oval);
+
+    const count = document.createElement('div');
+    count.className = 'tap-hint utility';
+    count.textContent = deck.length + ' kart kaldı — dokun ve çek';
+    revealWrap.appendChild(count);
+
+    renderActiveRules();
+  }
+
+  function renderCardFace(card){
+    const face = document.createElement('div');
+    face.className = 'card-face';
+    face.innerHTML = `
+      <div class="card-corner top ${card.color}">${card.value}<br>${card.suit}</div>
+      <div class="card-center-suit ${card.color}">${card.suit}</div>
+      <div class="card-corner bottom ${card.color}">${card.value}<br>${card.suit}</div>
+    `;
+    revealWrap.appendChild(face);
+
+    const taskBox = document.createElement('div');
+    taskBox.className = 'task-box';
+    taskBox.innerHTML = `<div class="k utility">Görev</div><div class="t">${escapeHtml(rules[card.value] || '')}</div>`;
+    revealWrap.appendChild(taskBox);
+
+    if(card.value === '6'){
+      // encourage noting a new rule — just informational, task box already says it
+    }
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'next-btn';
+    nextBtn.textContent = deck.length ? 'Sıradaki Oyuncu →' : 'Deste Bitti';
+    nextBtn.addEventListener('click', ()=>{
+      advanceTurn();
+      if(deck.length === 0){
+        renderGameScreen();
+      } else {
+        renderGameScreen();
+      }
+    });
+    revealWrap.appendChild(nextBtn);
+
+    renderActiveRules();
+  }
+
+  function renderDeckEmpty(){
+    const wrap = document.createElement('div');
+    wrap.className = 'deck-empty';
+    wrap.innerHTML = `
+      <div class="big">🂠</div>
+      <p>Deste bitti. Yeniden karıştırıp devam edebilir ya da oyunu bitirebilirsin.</p>
+    `;
+    const reshuffleBtn = document.createElement('button');
+    reshuffleBtn.className = 'primary-btn';
+    reshuffleBtn.style.marginTop = '0';
+    reshuffleBtn.textContent = 'Yeniden Karıştır';
+    reshuffleBtn.addEventListener('click', ()=>{
+      buildDeck();
+      activeRules = [];
+      renderGameScreen();
+    });
+    const endBtn = document.createElement('button');
+    endBtn.className = 'ghost-btn';
+    endBtn.textContent = 'Oyunu Bitir';
+    endBtn.addEventListener('click', ()=>{
+      showScreen('setup');
+    });
+    wrap.appendChild(reshuffleBtn);
+    wrap.appendChild(endBtn);
+    revealWrap.appendChild(wrap);
+  }
+
+  function drawCard(){
+    if(deck.length === 0) return;
+    const card = deck.pop();
+    if(card.value === '6'){
+      const label = card.suit + ' ' + card.value + ' — yeni kural kondu';
+      activeRules.push(label);
+    }
+    renderGameScreen(card);
+  }
+
+  function renderActiveRules(){
+    if(activeRules.length === 0) return;
+    const box = document.createElement('div');
+    box.className = 'rules-live';
+    box.innerHTML = '<h3>Konan Kurallar</h3>';
+    activeRules.forEach(r=>{
+      const pill = document.createElement('div');
+      pill.className = 'rule-pill';
+      pill.textContent = r;
+      box.appendChild(pill);
+    });
+    revealWrap.appendChild(box);
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  // ---------- rules editor ----------
+  const editorList = document.getElementById('editorList');
+
+  function renderEditor(){
+    editorList.innerHTML = '';
+    VALUES.forEach(v=>{
+      const row = document.createElement('div');
+      row.className = 'editor-row';
+      const val = document.createElement('div');
+      val.className = 'editor-value';
+      val.textContent = v;
+      const textarea = document.createElement('textarea');
+      textarea.rows = 1;
+      textarea.value = rules[v] || '';
+      textarea.dataset.value = v;
+      textarea.addEventListener('input', ()=>{
+        textarea.style.height = 'auto';
+        textarea.style.height = textarea.scrollHeight + 'px';
+      });
+      row.appendChild(val);
+      row.appendChild(textarea);
+      editorList.appendChild(row);
+    });
+  }
+
+  document.getElementById('rulesBtn').addEventListener('click', ()=>{
+    renderEditor();
+    showScreen('editor');
+  });
+
+  document.getElementById('newGameBtn').addEventListener('click', ()=>{
+    const active = screens.game.classList.contains('active');
+    if(active){
+      document.getElementById('modalBackdrop').classList.add('show');
+      return;
+    }
+    resetToSetup();
+  });
+
+  function resetToSetup(){
+    deck = [];
+    activeRules = [];
+    currentPlayerIdx = -1;
+    showScreen('setup');
+  }
+
+  document.getElementById('modalCancel').addEventListener('click', ()=>{
+    document.getElementById('modalBackdrop').classList.remove('show');
+  });
+  document.getElementById('modalConfirm').addEventListener('click', ()=>{
+    document.getElementById('modalBackdrop').classList.remove('show');
+    resetToSetup();
+  });
+
+  document.getElementById('saveRulesBtn').addEventListener('click', ()=>{
+    const newRules = {};
+    editorList.querySelectorAll('textarea').forEach(t=>{
+      newRules[t.dataset.value] = t.value.trim();
+    });
+    rules = newRules;
+    saveRules(rules);
+    toast('Görevler kaydedildi');
+    showScreen('setup');
+  });
+
+  document.getElementById('resetRulesBtn').addEventListener('click', ()=>{
+    rules = Object.assign({}, DEFAULT_RULES);
+    saveRules(rules);
+    renderEditor();
+    toast('Varsayılan görevler yüklendi');
+  });
+
+  // ---------- init ----------
+  renderPlayerInputs();
+})();
+</script>
+
+</body>
+</html>
