@@ -530,6 +530,8 @@
   function showScreen(name){
     Object.values(screens).forEach(s=>s.classList.remove('active'));
     screens[name].classList.add('active');
+    const rulesBtn = document.getElementById('rulesBtn');
+    rulesBtn.style.display = (name === 'game') ? 'none' : 'flex';
   }
 
   // ---------- toast ----------
