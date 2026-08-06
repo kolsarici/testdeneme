@@ -252,6 +252,8 @@
   }
   .red{ color:var(--red); }
   .black{ color:#1a1a1a; }
+  .hcard.red{ color:var(--red); }
+  .hcard.black{ color:#1a1a1a; }
 
   .task-box{
     margin-top:22px;
@@ -396,6 +398,90 @@
     background:var(--gold);
     color:var(--ink);
   }
+
+  .history-box{
+    background:var(--felt);
+    border:1px solid rgba(212,175,55,.35);
+    border-radius:16px;
+    padding:20px;
+    max-width:380px;
+    width:100%;
+    max-height:70vh;
+    display:flex;
+    flex-direction:column;
+    box-shadow:var(--shadow);
+  }
+  .history-box h2{
+    margin:0 0 4px;
+    font-size:16px;
+    color:var(--gold);
+    font-weight:600;
+  }
+  .history-box .sub{
+    font-size:12px;
+    color:rgba(245,239,224,.5);
+    margin-bottom:14px;
+  }
+  .history-list{
+    overflow-y:auto;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    padding-right:4px;
+  }
+  .history-empty{
+    text-align:center;
+    color:rgba(245,239,224,.45);
+    font-size:13px;
+    padding:30px 10px;
+  }
+  .history-item{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    background:rgba(245,239,224,.05);
+    border:1px solid rgba(245,239,224,.12);
+    border-radius:10px;
+    padding:10px 12px;
+  }
+  .history-item .hcard{
+    flex-shrink:0;
+    width:34px; height:34px;
+    border-radius:7px;
+    background:var(--cream);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700;
+    font-size:13px;
+  }
+  .history-item .htext{
+    flex:1;
+    min-width:0;
+  }
+  .history-item .hplayer{
+    font-size:11px;
+    color:var(--gold);
+    margin-bottom:2px;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+  }
+  .history-item .htask{
+    font-size:13px;
+    line-height:1.4;
+  }
+  .history-close{
+    width:100%;
+    margin-top:16px;
+    background:var(--gold);
+    color:var(--ink);
+    border:none;
+    border-radius:12px;
+    padding:13px;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -403,6 +489,7 @@
 <header>
   <div class="brand"><span class="suit">♠</span><h1>Kart Oyunu</h1></div>
   <div style="display:flex; gap:8px;">
+    <button class="icon-btn" id="historyBtn" title="Geçmiş kartlar" aria-label="Geçmiş kartlar" style="display:none;">☰</button>
     <button class="icon-btn" id="newGameBtn" title="Yeni oyun" aria-label="Yeni oyun">↻</button>
     <button class="icon-btn" id="rulesBtn" title="Görevleri düzenle" aria-label="Görevleri düzenle">✎</button>
   </div>
@@ -465,6 +552,15 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="historyBackdrop">
+  <div class="history-box">
+    <h2>Geçmiş Kartlar</h2>
+    <div class="sub">Bu oyunda şu ana kadar çekilen kartlar</div>
+    <div class="history-list" id="historyList"></div>
+    <button class="history-close" id="historyCloseBtn">Oyuna Dön</button>
+  </div>
+</div>
+
 <script>
 (function(){
   const VALUES = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
@@ -499,6 +595,7 @@
   let currentPlayerIdx = -1;
   let deck = [];
   let activeRules = []; // rules "6" konulan kurallar listesi
+  let cardHistory = []; // çekilen tüm kartların geçmişi
 
   function loadRules(){
     try{
@@ -532,6 +629,8 @@
     screens[name].classList.add('active');
     const rulesBtn = document.getElementById('rulesBtn');
     rulesBtn.style.display = (name === 'game') ? 'none' : 'flex';
+    const historyBtn = document.getElementById('historyBtn');
+    historyBtn.style.display = (name === 'game') ? 'flex' : 'none';
   }
 
   // ---------- toast ----------
@@ -588,6 +687,7 @@
     currentPlayerIdx = players.length ? 0 : -1;
     buildDeck();
     activeRules = [];
+    cardHistory = [];
     showScreen('game');
     renderGameScreen();
   });
@@ -735,6 +835,13 @@
       const label = card.suit + ' ' + card.value + ' — yeni kural kondu';
       activeRules.push(label);
     }
+    cardHistory.push({
+      value: card.value,
+      suit: card.suit,
+      color: card.color,
+      task: rules[card.value] || '',
+      player: players.length ? players[currentPlayerIdx] : null
+    });
     renderGameScreen(card);
   }
 
@@ -800,6 +907,7 @@
   function resetToSetup(){
     deck = [];
     activeRules = [];
+    cardHistory = [];
     currentPlayerIdx = -1;
     showScreen('setup');
   }
@@ -810,6 +918,43 @@
   document.getElementById('modalConfirm').addEventListener('click', ()=>{
     document.getElementById('modalBackdrop').classList.remove('show');
     resetToSetup();
+  });
+
+  // ---------- history ----------
+  function renderHistory(){
+    const list = document.getElementById('historyList');
+    list.innerHTML = '';
+    if(cardHistory.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = 'Henüz kart çekilmedi.';
+      list.appendChild(empty);
+      return;
+    }
+    // en son çekilen en üstte
+    for(let i = cardHistory.length - 1; i >= 0; i--){
+      const h = cardHistory[i];
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      const cardBox = document.createElement('div');
+      cardBox.className = 'hcard ' + h.color;
+      cardBox.textContent = h.value;
+      const textBox = document.createElement('div');
+      textBox.className = 'htext';
+      const playerLine = h.player ? `<div class="hplayer">${escapeHtml(h.player)}</div>` : '';
+      textBox.innerHTML = playerLine + `<div class="htask">${h.suit} ${h.value} — ${escapeHtml(h.task)}</div>`;
+      item.appendChild(cardBox);
+      item.appendChild(textBox);
+      list.appendChild(item);
+    }
+  }
+
+  document.getElementById('historyBtn').addEventListener('click', ()=>{
+    renderHistory();
+    document.getElementById('historyBackdrop').classList.add('show');
+  });
+  document.getElementById('historyCloseBtn').addEventListener('click', ()=>{
+    document.getElementById('historyBackdrop').classList.remove('show');
   });
 
   document.getElementById('saveRulesBtn').addEventListener('click', ()=>{
